@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use these workflow specifications, please cite them as below."
+title: "MissionShare Foundation Workflows: open, human-supervised AI workflow specifications for nonprofits"
+type: dataset
+authors:
+  - name: "MissionShare Foundation"
+version: "1.2.1"
+date-released: "2026-12-15"
+license: Apache-2.0
+keywords:
+  - nonprofit
+  - human services
+  - human-in-the-loop
+  - document extraction
+  - JSON Schema
+  - responsible AI
+abstract: >-
+  176 workflow specifications (180 contracts in four packs) for nonprofit
+  document work such as intake, eligibility packets, grant reporting and donor
+  acknowledgments. Each contract defines a JSON Schema, validation rules,
+  instructions and limits for an AI step, and a staff review layout. Checked
+  against synthetic documents only.

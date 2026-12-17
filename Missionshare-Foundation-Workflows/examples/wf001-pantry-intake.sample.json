@@ -1,0 +1,12 @@
+{
+  "caseNumber": "PNT-2026-412",
+  "dietaryAccommodationCode": "DIABETIC_LOW_GLYCEMIC",
+  "householdMemberCount": 5,
+  "intakeDate": "2026-11-16",
+  "intakeReadinessStatus": "COMPLETE_FOR_CASEWORKER",
+  "pickupPassCode": "PASS-PNT-2026-412",
+  "preferredLanguageCode": "ES",
+  "programCategoryCode": "FOOD_SECURITY",
+  "reportedMonthlyIncomeMicros": 1200000000,
+  "triageUrgencyTier": "PRIORITY"
+}

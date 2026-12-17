@@ -1,0 +1,12 @@
+{
+  "caseNumber": "PNT-2026-413",
+  "dietaryAccommodationCode": "VEGAN",
+  "householdMemberCount": 0,
+  "intakeDate": "2026-11-17",
+  "intakeReadinessStatus": "COMPLETE_FOR_CASEWORKER",
+  "pickupPassCode": "PASS-PNT-2026-413",
+  "preferredLanguageCode": "AR",
+  "programCategoryCode": "FOOD_SECURITY",
+  "reportedMonthlyIncomeMicros": 950000000,
+  "triageUrgencyTier": "ROUTINE"
+}

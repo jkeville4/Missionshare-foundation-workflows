@@ -1,0 +1,3124 @@
+{
+  "containsCustomerRecords": false,
+  "decisionRuleSetIds": [
+    "rules-afh-statutory-ami-eligibility-v1"
+  ],
+  "description": "Immutable zero-customer-data household income certification contracts, third-party wage/asset verification rules, and statutory AMI compliance workflows.",
+  "displayName": "Affordable Housing Income & Program Compliance",
+  "extractionContracts": [
+    {
+      "contractId": "afh-household-income-certification-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "effectiveDate": "Emit YYYY-MM-DD certification effective date.",
+            "eligibilityStatus": "Classify into ELIGIBLE, OVER_INCOME_SAFE_HARBOR, INELIGIBLE, or PENDING_VERIFICATION.",
+            "householdSize": "Emit positive integer count of qualifying household members.",
+            "incomeLimitMicros": "Emit statutory maximum income limit in integer micros.",
+            "recertificationDueDate": "Emit YYYY-MM-DD next recertification deadline when stated.",
+            "totalAnnualIncomeMicros": "Emit gross anticipated 12-month household income in integer micros.",
+            "totalNetAssetsMicros": "Emit total net cash value of assets in integer micros."
+          },
+          "directiveId": "dir-afh-household-eligibility-v1",
+          "facetId": "household_eligibility",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "effectiveDate": "2026-05-01",
+                "eligibilityStatus": "ELIGIBLE",
+                "householdSize": 3,
+                "incomeLimitMicros": 52800000000,
+                "totalAnnualIncomeMicros": 44500000000
+              },
+              "sourceExcerpt": "Effective Date: 2026-05-01 | Household Members: 3 | Total Gross Annual Income: $44,500.00 | 60% AMI Limit: $52,800.00"
+            }
+          ],
+          "negativeConstraints": [
+            "Always use gross pre-tax anticipated income, never net take-home pay."
+          ],
+          "systemInstruction": "Extract statutory Tenant Income Certification totals into exact integer currency micros without inferring unverified deductions."
+        },
+        {
+          "attributeGuidance": {
+            "annualizedAmountMicros": "Emit 12-month projected source income in integer micros.",
+            "incomeCategory": "Emit EMPLOYMENT_WAGES, SOCIAL_BENEFITS, PENSION_ANNUITY, ASSET_IMPUTED, or OTHER_INCOME.",
+            "maxAmiPercentBps": "Emit AMI ceiling in basis points (e.g., 60% -> 6000).",
+            "programCode": "Emit uppercase regulatory program identifier such as LIHTC_60_AMI.",
+            "verifiedDate": "Emit YYYY-MM-DD signature date on verification form."
+          },
+          "directiveId": "dir-afh-verified-sources-v1",
+          "facetId": "verified_income_sources",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "annualizedAmountMicros": 44500000000,
+                "incomeCategory": "EMPLOYMENT_WAGES",
+                "maxAmiPercentBps": 6000,
+                "programCode": "LIHTC_60_AMI",
+                "verifiedDate": "2026-04-10"
+              },
+              "sourceExcerpt": "Program: LIHTC 60% AMI | Employment Wages Verified 2026-04-10: $44,500.00/yr."
+            }
+          ],
+          "negativeConstraints": [
+            "Do not omit overtime or recurring shift differentials stated on VOE forms."
+          ],
+          "systemInstruction": "Extract third-party income verifications and governing AMI program set-aside codes."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "STANDARD",
+          "description": "Extracts household member count, total gross income, statutory limit, and eligibility state.",
+          "displayName": "Household Composition & Income Ceiling",
+          "facetId": "household_eligibility",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.4,
+            "lightCallBelow": 0.4,
+            "skipBelow": 0.12
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "household size",
+              "income limit",
+              "effective date",
+              "recertification",
+              "net assets"
+            ],
+            "denseSeedQueries": [
+              "tenant income certification effective date household size total annual income maximum income limit"
+            ]
+          },
+          "targetAttributeKeys": [
+            "effectiveDate",
+            "householdSize",
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros",
+            "eligibilityStatus",
+            "recertificationDueDate",
+            "totalNetAssetsMicros"
+          ]
+        },
+        {
+          "cardinality": "ROW_WINDOWED",
+          "complexityTier": "FRONTIER",
+          "description": "Extracts wage/benefit third-party verification records and governing AMI program thresholds.",
+          "displayName": "Third-Party Income Verifications & Program Rule",
+          "facetId": "verified_income_sources",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.42,
+            "lightCallBelow": 0.42,
+            "skipBelow": 0.12
+          },
+          "maxRowWindowSize": 15,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "wages",
+              "annualized",
+              "verification date",
+              "ami",
+              "set-aside"
+            ],
+            "denseSeedQueries": [
+              "verification of employment gross wages social benefits annualized income ami percentage"
+            ]
+          },
+          "targetAttributeKeys": [
+            "incomeCategory",
+            "annualizedAmountMicros",
+            "verifiedDate",
+            "programCode",
+            "maxAmiPercentBps"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/afh-household-income-certification-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "annualizedAmountMicros": {
+            "description": "Projected 12-month gross income from this verified source in integer micros.",
+            "type": "integer"
+          },
+          "effectiveDate": {
+            "description": "Move-in or annual recertification effective calendar date.",
+            "format": "date",
+            "type": "string"
+          },
+          "eligibilityStatus": {
+            "description": "Program eligibility determination prior to human compliance certification.",
+            "enum": [
+              "ELIGIBLE",
+              "OVER_INCOME_SAFE_HARBOR",
+              "INELIGIBLE",
+              "PENDING_VERIFICATION"
+            ],
+            "type": "string"
+          },
+          "householdSize": {
+            "description": "Count of qualifying household members occupying the regulated unit.",
+            "type": "integer"
+          },
+          "incomeCategory": {
+            "description": "Regulatory classification of third-party verified household income.",
+            "enum": [
+              "EMPLOYMENT_WAGES",
+              "SOCIAL_BENEFITS",
+              "PENSION_ANNUITY",
+              "ASSET_IMPUTED",
+              "OTHER_INCOME"
+            ],
+            "type": "string"
+          },
+          "incomeLimitMicros": {
+            "description": "Maximum permitted household income for the applicable AMI tier and household size.",
+            "type": "integer"
+          },
+          "maxAmiPercentBps": {
+            "description": "Statutory Area Median Income ceiling in basis points (e.g., 60% AMI = 6000 bps).",
+            "type": "integer"
+          },
+          "programCode": {
+            "description": "Statutory affordable housing program code (e.g., LIHTC_60_AMI, SECTION_8_PBV).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "recertificationDueDate": {
+            "description": "Statutory anniversary deadline for next annual household recertification.",
+            "format": "date",
+            "type": "string"
+          },
+          "totalAnnualIncomeMicros": {
+            "description": "Gross anticipated 12-month household income in integer currency micros.",
+            "type": "integer"
+          },
+          "totalNetAssetsMicros": {
+            "description": "Aggregate net cash value of household assets in integer currency micros.",
+            "type": "integer"
+          },
+          "verifiedDate": {
+            "description": "Calendar date on which third-party income verification was signed.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "effectiveDate",
+          "householdSize",
+          "totalAnnualIncomeMicros",
+          "incomeLimitMicros",
+          "eligibilityStatus",
+          "incomeCategory",
+          "annualizedAmountMicros",
+          "verifiedDate",
+          "programCode",
+          "maxAmiPercentBps"
+        ],
+        "title": "Affordable Housing Household Income Certification Contract v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "effectiveDate",
+          "dataType": "DATE",
+          "description": "Move-in or annual recertification effective calendar date.",
+          "facetId": "household_eligibility",
+          "label": "Certification Effective Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "effectiveDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "householdSize",
+          "dataType": "INTEGER",
+          "description": "Count of qualifying household members occupying the regulated unit.",
+          "facetId": "household_eligibility",
+          "label": "Verified Household Size",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "householdSize",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "totalAnnualIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Gross anticipated 12-month household income in integer currency micros.",
+          "facetId": "household_eligibility",
+          "label": "Total Annualized Household Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "totalAnnualIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "incomeLimitMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Maximum permitted household income for the applicable AMI tier and household size.",
+          "facetId": "household_eligibility",
+          "label": "Applicable Statutory Income Limit (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "incomeLimitMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "eligibilityStatus",
+          "dataType": "ENUM",
+          "derivationExpression": "evaluateAmiEligibility(attr.totalAnnualIncomeMicros, attr.incomeLimitMicros)",
+          "description": "Program eligibility determination prior to human compliance certification.",
+          "enumValues": [
+            "ELIGIBLE",
+            "OVER_INCOME_SAFE_HARBOR",
+            "INELIGIBLE",
+            "PENDING_VERIFICATION"
+          ],
+          "facetId": "household_eligibility",
+          "label": "Compliance Eligibility Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "eligibilityStatus",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "recertificationDueDate",
+          "dataType": "DATE",
+          "description": "Statutory anniversary deadline for next annual household recertification.",
+          "facetId": "household_eligibility",
+          "label": "Next Recertification Due Date",
+          "piiClassification": "NONE",
+          "required": false,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "recertificationDueDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "totalNetAssetsMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Aggregate net cash value of household assets in integer currency micros.",
+          "facetId": "household_eligibility",
+          "label": "Verified Net Household Assets (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": false,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "totalNetAssetsMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "incomeCategory",
+          "dataType": "ENUM",
+          "description": "Regulatory classification of third-party verified household income.",
+          "enumValues": [
+            "EMPLOYMENT_WAGES",
+            "SOCIAL_BENEFITS",
+            "PENSION_ANNUITY",
+            "ASSET_IMPUTED",
+            "OTHER_INCOME"
+          ],
+          "facetId": "verified_income_sources",
+          "label": "Income Source Category",
+          "piiClassification": "SENSITIVE_PII",
+          "relationshipFromRoot": "VERIFIES_INCOME",
+          "required": true,
+          "targetNodeLabel": "IncomeSourceVerification",
+          "targetProperty": "incomeCategory",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "annualizedAmountMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Projected 12-month gross income from this verified source in integer micros.",
+          "facetId": "verified_income_sources",
+          "label": "Verified Source Annualized Amount (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "relationshipFromRoot": "VERIFIES_INCOME",
+          "required": true,
+          "targetNodeLabel": "IncomeSourceVerification",
+          "targetProperty": "annualizedAmountMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "verifiedDate",
+          "dataType": "DATE",
+          "description": "Calendar date on which third-party income verification was signed.",
+          "facetId": "verified_income_sources",
+          "label": "Third-Party Verification Date",
+          "piiClassification": "NONE",
+          "relationshipFromRoot": "VERIFIES_INCOME",
+          "required": true,
+          "targetNodeLabel": "IncomeSourceVerification",
+          "targetProperty": "verifiedDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "programCode",
+          "dataType": "STRING",
+          "description": "Statutory affordable housing program code (e.g., LIHTC_60_AMI, SECTION_8_PBV).",
+          "facetId": "verified_income_sources",
+          "label": "Regulatory Program Code",
+          "piiClassification": "NONE",
+          "relationshipFromRoot": "GOVERNED_BY_PROGRAM",
+          "required": true,
+          "targetNodeLabel": "RegulatoryProgramRule",
+          "targetProperty": "programCode",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "maxAmiPercentBps",
+          "dataType": "INTEGER",
+          "description": "Statutory Area Median Income ceiling in basis points (e.g., 60% AMI = 6000 bps).",
+          "facetId": "verified_income_sources",
+          "label": "Maximum AMI Percentage (bps)",
+          "piiClassification": "NONE",
+          "relationshipFromRoot": "GOVERNED_BY_PROGRAM",
+          "required": true,
+          "targetNodeLabel": "RegulatoryProgramRule",
+          "targetProperty": "maxAmiPercentBps",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "HouseholdCertification",
+      "schemaSha256": "8810a83d77ed1b0d765f38313d31811fbdad6abcff439cde285491a24ab03f83",
+      "targetDocumentKinds": [
+        "TENANT_INCOME_CERTIFICATION",
+        "THIRD_PARTY_WAGE_VERIFICATION"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "Initial certification totalAnnualIncomeMicros must not exceed incomeLimitMicros.",
+          "expression": "attr.totalAnnualIncomeMicros <= attr.incomeLimitMicros",
+          "involvedAttributes": [
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros"
+          ],
+          "name": "Gross Household Income Within Statutory AMI Limit",
+          "remediationHint": "Verify whether safe-harbor recertification rules (140% rule) apply or escalate to compliance specialist.",
+          "ruleId": "afh-income-within-statutory-limit",
+          "severity": "ERROR"
+        },
+        {
+          "allowTenantOverride": true,
+          "description": "Third-party income verification date must precede or equal certification effectiveDate.",
+          "expression": "attr.verifiedDate <= attr.effectiveDate",
+          "involvedAttributes": [
+            "verifiedDate",
+            "effectiveDate"
+          ],
+          "name": "Verification Dated On Or Before Certification Effective Date",
+          "numericThreshold": 120,
+          "remediationHint": "Confirm verification was signed within 120 calendar days prior to effectiveDate.",
+          "ruleId": "afh-verification-freshness-window",
+          "severity": "WARNING"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "effectiveDate",
+            "recertificationDueDate",
+            "householdSize",
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros",
+            "totalNetAssetsMicros",
+            "eligibilityStatus"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "Household Eligibility Summary",
+          "sectionId": "sec-afh-household-summary"
+        },
+        {
+          "attributeKeys": [
+            "programCode",
+            "maxAmiPercentBps",
+            "incomeCategory",
+            "annualizedAmountMicros",
+            "verifiedDate"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 2,
+          "label": "Verified Income Sources & Program Rule",
+          "sectionId": "sec-afh-income-verifications"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf013-landlord-ledger-fee-audit-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "allowableArrearsMicros": "Emit verified allowable rent + utility + capped late-fee micros.",
+            "cardinalityType": "Emit ONE_TO_MANY or MANY_TO_MANY when partial payments span multiple rent months.",
+            "confidenceScore": "Emit OCR and footing confidence in [0.0, 1.0].",
+            "disallowedFeeVarianceMicros": "Emit sum of excess late fees and unlawful lockout/admin fees in micros.",
+            "matchStage": "Emit DETERMINISTIC_STATUTORY_CAP_STAGE.",
+            "reconciliationRunId": "Bind reconciliation run identifier from flow context.",
+            "status": "Emit PROPOSED until housing specialist certifies payout.",
+            "varianceMicros": "Emit signed variance micros between demanded balance and allowable balance."
+          },
+          "directiveId": "dir-wf013-landlord-ledger-v1",
+          "facetId": "landlord_ledger_statutory_audit",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "allowableArrearsMicros": 2640000000,
+                "cardinalityType": "ONE_TO_MANY",
+                "confidenceScore": 0.97,
+                "disallowedFeeVarianceMicros": 160000000,
+                "matchStage": "DETERMINISTIC_STATUTORY_CAP_STAGE",
+                "reconciliationRunId": "RUN-904",
+                "status": "PROPOSED",
+                "varianceMicros": 160000000
+              },
+              "sourceExcerpt": "Rent Ledger Run #RUN-904: 2 months rent @ $1,200/mo ($2,400) + two $200 late fees ($400; statutory 10% cap = $120/mo -> $160 disallowed). Claimed $2,800; allowable $2,640."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-approve landlord payout of disallowed late fees or render legal advice directly to tenants."
+          ],
+          "systemInstruction": "Extract landlord rent ledger charges and tenant payment credits in exact integer micros, isolating late fees exceeding governed statutory caps for housing specialist and legal-aid review."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "ROW_WINDOWED",
+          "complexityTier": "FRONTIER",
+          "description": "Audits landlord arrears ledgers against lease base rent and statutory late-fee ceilings.",
+          "displayName": "Landlord Rent Ledger & Statutory Fee Cap Audit",
+          "facetId": "landlord_ledger_statutory_audit",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.4,
+            "lightCallBelow": 0.4,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 30,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "late fee",
+              "base rent",
+              "balance",
+              "ledger",
+              "arrears"
+            ],
+            "denseSeedQueries": [
+              "tenant ledger running balance base rent late fee legal fee notice to pay or quit"
+            ]
+          },
+          "targetAttributeKeys": [
+            "reconciliationRunId",
+            "cardinalityType",
+            "matchStage",
+            "confidenceScore",
+            "varianceMicros",
+            "allowableArrearsMicros",
+            "disallowedFeeVarianceMicros",
+            "status"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf013-landlord-ledger-fee-audit-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "allowableArrearsMicros": {
+            "description": "Verified base rent, allowable utilities, and statutory-capped late fees in integer micros.",
+            "type": "integer"
+          },
+          "cardinalityType": {
+            "description": "Reconciliation cardinality across monthly rent charges, partial payments, and fees.",
+            "enum": [
+              "ONE_TO_ONE",
+              "ONE_TO_MANY",
+              "MANY_TO_ONE",
+              "MANY_TO_MANY"
+            ],
+            "type": "string"
+          },
+          "confidenceScore": {
+            "description": "Composite OCR and running-balance footing confidence score in [0, 1].",
+            "type": "number"
+          },
+          "disallowedFeeVarianceMicros": {
+            "description": "Sum of late fees exceeding statutory bps caps or unlawful self-help charges in integer micros.",
+            "type": "integer"
+          },
+          "matchStage": {
+            "description": "Deterministic reconciliation stage isolating base rent vs. statutory late-fee caps.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "reconciliationRunId": {
+            "description": "Identifier of the landlord ledger vs. residential lease reconciliation run.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "description": "Housing specialist certification state prior to emergency rental disbursement.",
+            "enum": [
+              "PROPOSED",
+              "AUTO_MATCHED",
+              "CERTIFIED",
+              "REJECTED"
+            ],
+            "type": "string"
+          },
+          "varianceMicros": {
+            "description": "Signed variance in integer micros between landlord notice demand and verified ledger.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reconciliationRunId",
+          "cardinalityType",
+          "matchStage",
+          "confidenceScore",
+          "varianceMicros",
+          "allowableArrearsMicros",
+          "disallowedFeeVarianceMicros",
+          "status"
+        ],
+        "title": "WF-013 Eviction-Prevention Landlord Ledger & Notice-to-Quit Audit v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "reconciliationRunId",
+          "dataType": "STRING",
+          "description": "Identifier of the landlord ledger vs. residential lease reconciliation run.",
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Arrears Audit Run ID",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "reconciliationRunId",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "cardinalityType",
+          "dataType": "ENUM",
+          "description": "Reconciliation cardinality across monthly rent charges, partial payments, and fees.",
+          "enumValues": [
+            "ONE_TO_ONE",
+            "ONE_TO_MANY",
+            "MANY_TO_ONE",
+            "MANY_TO_MANY"
+          ],
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Ledger-to-Lease Match Cardinality",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "cardinalityType",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "matchStage",
+          "dataType": "STRING",
+          "description": "Deterministic reconciliation stage isolating base rent vs. statutory late-fee caps.",
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Statutory Fee Audit Stage",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "matchStage",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "confidenceScore",
+          "dataType": "NUMBER",
+          "description": "Composite OCR and running-balance footing confidence score in [0, 1].",
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Ledger Footing Confidence",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "confidenceScore",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "varianceMicros",
+          "dataType": "INTEGER_MICROS",
+          "derivationExpression": "computeLedgerNoticeVarianceMicros(attr.disallowedFeeVarianceMicros)",
+          "description": "Signed variance in integer micros between landlord notice demand and verified ledger.",
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Claimed vs. Verified Balance Variance (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "varianceMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "allowableArrearsMicros",
+          "dataType": "INTEGER_MICROS",
+          "derivationExpression": "computeAllowableArrearsMicros(attr.varianceMicros)",
+          "description": "Verified base rent, allowable utilities, and statutory-capped late fees in integer micros.",
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Statutory Allowable Arrears (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "allowableArrearsMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "disallowedFeeVarianceMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Sum of late fees exceeding statutory bps caps or unlawful self-help charges in integer micros.",
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Disallowed Excess Late / Junk Fees (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "disallowedFeeVarianceMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "status",
+          "dataType": "ENUM",
+          "description": "Housing specialist certification state prior to emergency rental disbursement.",
+          "enumValues": [
+            "PROPOSED",
+            "AUTO_MATCHED",
+            "CERTIFIED",
+            "REJECTED"
+          ],
+          "facetId": "landlord_ledger_statutory_audit",
+          "label": "Arrears Match Certification Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "status",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "MatchGroup",
+      "schemaSha256": "49718ec6ebd99e57b63c8829e49388e6d3348fac7764fe39699608c69dbb51e3",
+      "targetDocumentKinds": [
+        "LANDLORD_RENT_LEDGER",
+        "RESIDENTIAL_LEASE_SUMMARY",
+        "PAY_OR_QUIT_NOTICE"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "allowableArrearsMicros, disallowedFeeVarianceMicros, and confidenceScore must be >= 0.",
+          "expression": "attr.allowableArrearsMicros >= 0 && attr.disallowedFeeVarianceMicros >= 0 && attr.confidenceScore >= 0",
+          "involvedAttributes": [
+            "allowableArrearsMicros",
+            "disallowedFeeVarianceMicros",
+            "confidenceScore"
+          ],
+          "name": "Non-Negative Allowable Arrears & Disallowed Fee Totals",
+          "remediationHint": "Verify tenant credits and statutory fee caps were applied in exact integer micros.",
+          "ruleId": "wf013-nonnegative-arrears-and-confidence",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "reconciliationRunId",
+            "cardinalityType",
+            "matchStage",
+            "confidenceScore",
+            "varianceMicros",
+            "allowableArrearsMicros",
+            "disallowedFeeVarianceMicros",
+            "status"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "Landlord Rent Ledger vs. Statutory Late-Fee Cap Audit",
+          "sectionId": "sec-wf013-ledger-audit"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf015-lihtc-hotma-recertification-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "effectiveDate": "Emit YYYY-MM-DD certification effective date.",
+            "eligibilityStatus": "Emit PENDING_VERIFICATION, ELIGIBLE, or OVER_INCOME_SAFE_HARBOR for specialist review.",
+            "householdSize": "Emit integer household size (>= 1).",
+            "imputedAssetIncomeMicros": "Emit 0 when net assets are below HOTMA threshold; otherwise imputed micros.",
+            "incomeLimitMicros": "Bind applicable HUD AMI ceiling in micros.",
+            "nextAvailableUnitRuleTriggered": "Emit true if recertifying LIHTC household exceeds 140% of AMI limit.",
+            "recertificationDueDate": "Emit YYYY-MM-DD next annual recertification due date.",
+            "totalAnnualIncomeMicros": "Emit projected gross 12-month household income in micros.",
+            "totalNetAssetsMicros": "Emit non-excluded household net assets in micros."
+          },
+          "directiveId": "dir-wf015-hotma-tic-v1",
+          "facetId": "hotma_household_certification",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "effectiveDate": "2026-12-01",
+                "eligibilityStatus": "ELIGIBLE",
+                "householdSize": 3,
+                "imputedAssetIncomeMicros": 0,
+                "incomeLimitMicros": 54900000000,
+                "nextAvailableUnitRuleTriggered": false,
+                "recertificationDueDate": "2027-12-01",
+                "totalAnnualIncomeMicros": 41600000000,
+                "totalNetAssetsMicros": 4200000000
+              },
+              "sourceExcerpt": "Annual LIHTC 60% AMI Recertification effective 2026-12-01 (due 2027-12-01): 3-person household, $41,600/yr wages, $4,200 checking assets ($0 imputed under HOTMA), 60% AMI limit $54,900."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-terminate a lease or issue an adverse housing notice; over-income recertifications must route to Certified Occupancy Specialist review."
+          ],
+          "systemInstruction": "Prepare HUD/HOTMA and LIHTC Tenant Income Certification (TIC) figures in exact integer micros, routing 140% AMI Next Available Unit safe-harbor cases to Certified Occupancy Specialists."
+        },
+        {
+          "attributeGuidance": {
+            "annualizedAmountMicros": "Emit annualized gross source amount in integer micros.",
+            "incomeCategory": "Emit EMPLOYMENT_WAGES, SOCIAL_BENEFITS, PENSION_ANNUITY, ASSET_IMPUTED, or OTHER_INCOME.",
+            "maxAmiPercentBps": "Emit set-aside basis points such as 6000 for 60% AMI.",
+            "programCode": "Emit regulatory program code such as LIHTC_60_AMI.",
+            "verifiedDate": "Emit YYYY-MM-DD document date (must be within 120 days of effectiveDate)."
+          },
+          "directiveId": "dir-wf015-hotma-sources-v1",
+          "facetId": "hotma_income_and_program_rules",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "annualizedAmountMicros": 41600000000,
+                "incomeCategory": "EMPLOYMENT_WAGES",
+                "maxAmiPercentBps": 6000,
+                "programCode": "LIHTC_60_AMI",
+                "verifiedDate": "2026-11-06"
+              },
+              "sourceExcerpt": "Bi-weekly paystub dated 2026-11-06 showing gross pay of $1,600.00 under LIHTC_60_AMI (6000 bps)."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-exclude irregular overtime or use net after-tax pay; always annualize gross earnings."
+          ],
+          "systemInstruction": "Extract gross paystub earnings (bi-weekly x 26, semi-monthly x 24, weekly x 52) and SSA/pension award letters in exact integer micros."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "STANDARD",
+          "description": "Synthesizes household size, annualized income, HOTMA asset thresholds, and 140% AMI safe-harbor flags.",
+          "displayName": "HOTMA Tenant Income Certification (TIC) Summary",
+          "facetId": "hotma_household_certification",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.4,
+            "lightCallBelow": 0.4,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "certification",
+              "household size",
+              "annual income",
+              "assets",
+              "AMI"
+            ],
+            "denseSeedQueries": [
+              "tenant income certification effective date household size total annual income net family assets AMI limit"
+            ]
+          },
+          "targetAttributeKeys": [
+            "effectiveDate",
+            "recertificationDueDate",
+            "householdSize",
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros",
+            "totalNetAssetsMicros",
+            "imputedAssetIncomeMicros",
+            "nextAvailableUnitRuleTriggered",
+            "eligibilityStatus"
+          ]
+        },
+        {
+          "cardinality": "ROW_WINDOWED",
+          "complexityTier": "FRONTIER",
+          "description": "Extracts consecutive paystubs, Social Security COLA letters, and governing LIHTC/HOME set-aside bps.",
+          "displayName": "Third-Party Wage / Benefit Verifications & Set-Aside Rules",
+          "facetId": "hotma_income_and_program_rules",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.4,
+            "lightCallBelow": 0.4,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 12,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "gross pay",
+              "biweekly",
+              "social security",
+              "award letter",
+              "LIHTC"
+            ],
+            "denseSeedQueries": [
+              "paystub gross pay pay frequency YTD earnings social security award letter monthly benefit"
+            ]
+          },
+          "targetAttributeKeys": [
+            "incomeCategory",
+            "annualizedAmountMicros",
+            "verifiedDate",
+            "programCode",
+            "maxAmiPercentBps"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf015-lihtc-hotma-recertification-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "annualizedAmountMicros": {
+            "description": "Projected 12-month gross income from verified paystubs or award letters in micros.",
+            "type": "integer"
+          },
+          "effectiveDate": {
+            "description": "Effective calendar date of the annual LIHTC/HUD recertification (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "eligibilityStatus": {
+            "description": "Compliance status awaiting specialist TIC signature (never auto-terminates tenancy).",
+            "enum": [
+              "ELIGIBLE",
+              "OVER_INCOME_SAFE_HARBOR",
+              "INELIGIBLE",
+              "PENDING_VERIFICATION"
+            ],
+            "type": "string"
+          },
+          "householdSize": {
+            "description": "Count of household members occupying the income-restricted unit.",
+            "type": "integer"
+          },
+          "imputedAssetIncomeMicros": {
+            "description": "Imputed asset income applied only when totalNetAssetsMicros exceeds HUD passbook threshold.",
+            "type": "integer"
+          },
+          "incomeCategory": {
+            "description": "HUD/LIHTC income source classification for third-party verification.",
+            "enum": [
+              "EMPLOYMENT_WAGES",
+              "SOCIAL_BENEFITS",
+              "PENSION_ANNUITY",
+              "ASSET_IMPUTED",
+              "OTHER_INCOME"
+            ],
+            "type": "string"
+          },
+          "incomeLimitMicros": {
+            "description": "Applicable Area Median Income limit for householdSize and set-aside tier in micros.",
+            "type": "integer"
+          },
+          "maxAmiPercentBps": {
+            "description": "Maximum Area Median Income percentage in basis points (e.g., 6000 = 60% AMI).",
+            "type": "integer"
+          },
+          "nextAvailableUnitRuleTriggered": {
+            "description": "True when recertifying LIHTC household income exceeds 140% of applicable AMI ceiling.",
+            "type": "boolean"
+          },
+          "programCode": {
+            "description": "Governing housing program code (e.g., LIHTC_60_AMI, HOME_50_AMI, HUD_PBV).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "recertificationDueDate": {
+            "description": "Scheduled next annual recertification deadline calendar date (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "totalAnnualIncomeMicros": {
+            "description": "Annualized gross household income + imputed asset income in integer currency micros.",
+            "type": "integer"
+          },
+          "totalNetAssetsMicros": {
+            "description": "Verified non-retirement net household cash/investment assets under HOTMA in micros.",
+            "type": "integer"
+          },
+          "verifiedDate": {
+            "description": "Calendar date of third-party paystub or award letter verification (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "effectiveDate",
+          "recertificationDueDate",
+          "householdSize",
+          "totalAnnualIncomeMicros",
+          "incomeLimitMicros",
+          "totalNetAssetsMicros",
+          "imputedAssetIncomeMicros",
+          "nextAvailableUnitRuleTriggered",
+          "eligibilityStatus",
+          "incomeCategory",
+          "annualizedAmountMicros",
+          "verifiedDate",
+          "programCode",
+          "maxAmiPercentBps"
+        ],
+        "title": "WF-015 LIHTC / HOME / HUD Annual Household Income Recertification v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "effectiveDate",
+          "dataType": "DATE",
+          "description": "Effective calendar date of the annual LIHTC/HUD recertification (YYYY-MM-DD).",
+          "facetId": "hotma_household_certification",
+          "label": "Certification Effective Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "effectiveDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "recertificationDueDate",
+          "dataType": "DATE",
+          "description": "Scheduled next annual recertification deadline calendar date (YYYY-MM-DD).",
+          "facetId": "hotma_household_certification",
+          "label": "Next Annual Recertification Due Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "recertificationDueDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "householdSize",
+          "dataType": "INTEGER",
+          "description": "Count of household members occupying the income-restricted unit.",
+          "facetId": "hotma_household_certification",
+          "label": "Eligible Household Member Count",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "householdSize",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "totalAnnualIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "derivationExpression": "sumAnnualizedIncomeAndAssetsMicros(attr.annualizedAmountMicros, attr.imputedAssetIncomeMicros)",
+          "description": "Annualized gross household income + imputed asset income in integer currency micros.",
+          "facetId": "hotma_household_certification",
+          "label": "Projected Gross Annual Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "totalAnnualIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "incomeLimitMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Applicable Area Median Income limit for householdSize and set-aside tier in micros.",
+          "facetId": "hotma_household_certification",
+          "label": "Applicable HUD AMI Income Ceiling (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "incomeLimitMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "EXTERNAL_SOR"
+        },
+        {
+          "attributeKey": "totalNetAssetsMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Verified non-retirement net household cash/investment assets under HOTMA in micros.",
+          "facetId": "hotma_household_certification",
+          "label": "Net Family Assets (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "totalNetAssetsMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "imputedAssetIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "derivationExpression": "computeHotmaImputedAssetIncomeMicros(attr.totalNetAssetsMicros)",
+          "description": "Imputed asset income applied only when totalNetAssetsMicros exceeds HUD passbook threshold.",
+          "facetId": "hotma_household_certification",
+          "label": "HOTMA Imputed Asset Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "imputedAssetIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "nextAvailableUnitRuleTriggered",
+          "dataType": "BOOLEAN",
+          "derivationExpression": "checkLihtc140PercentSafeHarbor(attr.totalAnnualIncomeMicros, attr.incomeLimitMicros)",
+          "description": "True when recertifying LIHTC household income exceeds 140% of applicable AMI ceiling.",
+          "facetId": "hotma_household_certification",
+          "label": "140% AMI Next Available Unit Rule Flag",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "nextAvailableUnitRuleTriggered",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "eligibilityStatus",
+          "dataType": "ENUM",
+          "description": "Compliance status awaiting specialist TIC signature (never auto-terminates tenancy).",
+          "enumValues": [
+            "ELIGIBLE",
+            "OVER_INCOME_SAFE_HARBOR",
+            "INELIGIBLE",
+            "PENDING_VERIFICATION"
+          ],
+          "facetId": "hotma_household_certification",
+          "label": "Compliance Specialist Determination Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "eligibilityStatus",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "incomeCategory",
+          "dataType": "ENUM",
+          "description": "HUD/LIHTC income source classification for third-party verification.",
+          "enumValues": [
+            "EMPLOYMENT_WAGES",
+            "SOCIAL_BENEFITS",
+            "PENSION_ANNUITY",
+            "ASSET_IMPUTED",
+            "OTHER_INCOME"
+          ],
+          "facetId": "hotma_income_and_program_rules",
+          "label": "Verified Income Source Category",
+          "piiClassification": "SENSITIVE_PII",
+          "relationshipFromRoot": "VERIFIES_INCOME",
+          "required": true,
+          "targetNodeLabel": "IncomeSourceVerification",
+          "targetProperty": "incomeCategory",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "annualizedAmountMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Projected 12-month gross income from verified paystubs or award letters in micros.",
+          "facetId": "hotma_income_and_program_rules",
+          "label": "Annualized Source Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "relationshipFromRoot": "VERIFIES_INCOME",
+          "required": true,
+          "targetNodeLabel": "IncomeSourceVerification",
+          "targetProperty": "annualizedAmountMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "verifiedDate",
+          "dataType": "DATE",
+          "description": "Calendar date of third-party paystub or award letter verification (YYYY-MM-DD).",
+          "facetId": "hotma_income_and_program_rules",
+          "label": "Third-Party Verification Date",
+          "piiClassification": "NONE",
+          "relationshipFromRoot": "VERIFIES_INCOME",
+          "required": true,
+          "targetNodeLabel": "IncomeSourceVerification",
+          "targetProperty": "verifiedDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "programCode",
+          "dataType": "STRING",
+          "description": "Governing housing program code (e.g., LIHTC_60_AMI, HOME_50_AMI, HUD_PBV).",
+          "facetId": "hotma_income_and_program_rules",
+          "label": "Regulatory Housing Program Code",
+          "piiClassification": "NONE",
+          "relationshipFromRoot": "GOVERNED_BY_PROGRAM",
+          "required": true,
+          "targetNodeLabel": "RegulatoryProgramRule",
+          "targetProperty": "programCode",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "maxAmiPercentBps",
+          "dataType": "INTEGER",
+          "description": "Maximum Area Median Income percentage in basis points (e.g., 6000 = 60% AMI).",
+          "facetId": "hotma_income_and_program_rules",
+          "label": "Maximum AMI Set-Aside (bps)",
+          "piiClassification": "NONE",
+          "relationshipFromRoot": "GOVERNED_BY_PROGRAM",
+          "required": true,
+          "targetNodeLabel": "RegulatoryProgramRule",
+          "targetProperty": "maxAmiPercentBps",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "HouseholdCertification",
+      "schemaSha256": "49ba788463b26c6ba196e4a009088f92f78a7b6878809c02b38e2a82bff0cd1c",
+      "targetDocumentKinds": [
+        "TENANT_INCOME_CERTIFICATION_TIC",
+        "CONSECUTIVE_PAYSTUBS",
+        "SSA_BENEFIT_AWARD_LETTER"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "effectiveDate must precede or equal recertificationDueDate.",
+          "expression": "attr.effectiveDate <= attr.recertificationDueDate",
+          "involvedAttributes": [
+            "effectiveDate",
+            "recertificationDueDate"
+          ],
+          "name": "Effective Date Precedes Next Recertification Due Date",
+          "remediationHint": "Verify annual recertification anniversary date is 12 months after effectiveDate.",
+          "ruleId": "wf015-recert-chronology",
+          "severity": "ERROR"
+        },
+        {
+          "allowTenantOverride": false,
+          "description": "totalAnnualIncomeMicros, totalNetAssetsMicros, and annualizedAmountMicros must be >= 0.",
+          "expression": "attr.totalAnnualIncomeMicros >= 0 && attr.totalNetAssetsMicros >= 0 && attr.annualizedAmountMicros >= 0",
+          "involvedAttributes": [
+            "totalAnnualIncomeMicros",
+            "totalNetAssetsMicros",
+            "annualizedAmountMicros"
+          ],
+          "name": "Non-Negative Annualized Income & Net Assets",
+          "remediationHint": "Confirm gross income (never net take-home pay) was annualized in exact micros.",
+          "ruleId": "wf015-nonnegative-income-assets",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "effectiveDate",
+            "recertificationDueDate",
+            "householdSize",
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros",
+            "totalNetAssetsMicros",
+            "imputedAssetIncomeMicros",
+            "nextAvailableUnitRuleTriggered",
+            "eligibilityStatus"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "Tenant Income Certification (TIC) & HOTMA Safe-Harbor Summary",
+          "sectionId": "sec-wf015-household-tic"
+        },
+        {
+          "attributeKeys": [
+            "incomeCategory",
+            "annualizedAmountMicros",
+            "verifiedDate",
+            "programCode",
+            "maxAmiPercentBps"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 2,
+          "label": "Verified Third-Party Income Sources & Regulatory Set-Aside",
+          "sectionId": "sec-wf015-income-sources"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf016-section8-rfta-pre-auditor-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "developmentId": "Extract property/unit identifier from HUD-52517.",
+            "effectiveDate": "Emit YYYY-MM-DD proposed lease start date.",
+            "eligibilityStatus": "Emit PENDING_VERIFICATION if lead form is missing or rent exceeds 40% burden cap.",
+            "householdSize": "Emit positive integer household size.",
+            "incomeLimitMicros": "Bind applicable HUD 50% AMI limit in micros.",
+            "leadPaintDisclosureVerified": "Verify both landlord and tenant signatures on lead disclosure form.",
+            "phaPaymentStandardMicros": "Bind PHA payment standard in integer micros.",
+            "proposedContractRentMicros": "Extract proposed monthly gross rent in integer micros.",
+            "totalAnnualIncomeMicros": "Emit annual adjusted income in exact integer currency micros.",
+            "unitBuiltBefore1978": "Emit true whenever property construction year precedes 1978."
+          },
+          "directiveId": "dir-wf016-section8-rfta-v1",
+          "facetId": "section8_rfta_pre_audit",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "developmentId": "DEV-22B",
+                "effectiveDate": "2026-12-01",
+                "eligibilityStatus": "ELIGIBLE",
+                "householdSize": 3,
+                "incomeLimitMicros": 48500000000,
+                "leadPaintDisclosureVerified": true,
+                "phaPaymentStandardMicros": 1500000000,
+                "proposedContractRentMicros": 1550000000,
+                "totalAnnualIncomeMicros": 24000000000,
+                "unitBuiltBefore1978": true
+              },
+              "sourceExcerpt": "RFTA Unit #DEV-22B (2026-12-01, built 1968): 3-person household, $24,000/yr income; Proposed Gross Rent $1,550/mo vs $1,500/mo PHA Payment Standard; EPA Lead Disclosure signed."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-reject a voucher household or waive mandatory pre-1978 EPA lead-based paint disclosures."
+          ],
+          "systemInstruction": "Pre-audit HUD-52517 RFTA packets in exact integer currency micros, verifying pre-1978 lead-paint disclosures and flagging >40% initial tenant rent burden before PHA submission."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "FRONTIER",
+          "description": "Audits Section 8 RFTA packets for proposed rent vs. PHA payment standards, 24 CFR 982.508 40% initial rent burden, and pre-1978 lead-paint disclosures.",
+          "displayName": "HUD-52517 RFTA Rent Reasonableness, 40% Burden & Pre-1978 Lead Audit",
+          "facetId": "section8_rfta_pre_audit",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.35,
+            "lightCallBelow": 0.35,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "52517",
+              "rfta",
+              "voucher",
+              "1978",
+              "lead"
+            ],
+            "denseSeedQueries": [
+              "hud 52517 request for tenancy approval proposed contract rent payment standard 1978 lead paint"
+            ]
+          },
+          "targetAttributeKeys": [
+            "developmentId",
+            "effectiveDate",
+            "householdSize",
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros",
+            "proposedContractRentMicros",
+            "phaPaymentStandardMicros",
+            "unitBuiltBefore1978",
+            "leadPaintDisclosureVerified",
+            "eligibilityStatus"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf016-section8-rfta-pre-auditor-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "developmentId": {
+            "description": "Property or unit identifier on the Request for Tenancy Approval.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "effectiveDate": {
+            "description": "Proposed lease-up effective calendar date (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "eligibilityStatus": {
+            "description": "Pre-audit status for Housing Mobility Navigator sign-off.",
+            "enum": [
+              "ELIGIBLE",
+              "OVER_INCOME_SAFE_HARBOR",
+              "INELIGIBLE",
+              "PENDING_VERIFICATION"
+            ],
+            "type": "string"
+          },
+          "householdSize": {
+            "description": "Number of authorized household members on the Housing Choice Voucher.",
+            "type": "integer"
+          },
+          "incomeLimitMicros": {
+            "description": "Applicable HUD Very Low-Income (50% AMI) limit in integer currency micros.",
+            "type": "integer"
+          },
+          "leadPaintDisclosureVerified": {
+            "description": "True when signed landlord/tenant lead-based paint disclosure is attached (or N/A post-1978).",
+            "type": "boolean"
+          },
+          "phaPaymentStandardMicros": {
+            "description": "Applicable PHA SAFMR or bedroom payment standard in integer currency micros.",
+            "type": "integer"
+          },
+          "proposedContractRentMicros": {
+            "description": "Landlord proposed monthly contract rent plus utility allowance in integer micros.",
+            "type": "integer"
+          },
+          "totalAnnualIncomeMicros": {
+            "description": "PHA-verified annual adjusted household income in integer currency micros.",
+            "type": "integer"
+          },
+          "unitBuiltBefore1978": {
+            "description": "True when HUD-52517 Year Built is < 1978 (triggers mandatory EPA lead-paint rules).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "developmentId",
+          "effectiveDate",
+          "householdSize",
+          "totalAnnualIncomeMicros",
+          "incomeLimitMicros",
+          "proposedContractRentMicros",
+          "phaPaymentStandardMicros",
+          "unitBuiltBefore1978",
+          "leadPaintDisclosureVerified",
+          "eligibilityStatus"
+        ],
+        "title": "WF-016 Housing Choice Voucher (Section 8) RFTA & Portability Pre-Auditor v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "developmentId",
+          "dataType": "STRING",
+          "description": "Property or unit identifier on the Request for Tenancy Approval.",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "Target Property / Unit Identifier",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "developmentId",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "effectiveDate",
+          "dataType": "DATE",
+          "description": "Proposed lease-up effective calendar date (YYYY-MM-DD).",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "Proposed Lease Effective Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "effectiveDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "householdSize",
+          "dataType": "INTEGER",
+          "description": "Number of authorized household members on the Housing Choice Voucher.",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "Voucher Household Size",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "householdSize",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "totalAnnualIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "PHA-verified annual adjusted household income in integer currency micros.",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "Adjusted Annual Household Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "totalAnnualIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "incomeLimitMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Applicable HUD Very Low-Income (50% AMI) limit in integer currency micros.",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "PHA 50% AMI Income Limit (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "incomeLimitMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "EXTERNAL_SOR"
+        },
+        {
+          "attributeKey": "proposedContractRentMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Landlord proposed monthly contract rent plus utility allowance in integer micros.",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "Proposed Monthly Gross Rent (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "proposedContractRentMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "phaPaymentStandardMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Applicable PHA SAFMR or bedroom payment standard in integer currency micros.",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "PHA Zip/Bedroom Payment Standard (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "phaPaymentStandardMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "EXTERNAL_SOR"
+        },
+        {
+          "attributeKey": "unitBuiltBefore1978",
+          "dataType": "BOOLEAN",
+          "description": "True when HUD-52517 Year Built is < 1978 (triggers mandatory EPA lead-paint rules).",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "Unit Constructed Prior to 1978",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "unitBuiltBefore1978",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "leadPaintDisclosureVerified",
+          "dataType": "BOOLEAN",
+          "description": "True when signed landlord/tenant lead-based paint disclosure is attached (or N/A post-1978).",
+          "facetId": "section8_rfta_pre_audit",
+          "label": "EPA/HUD Lead-Paint Disclosure Signed",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "leadPaintDisclosureVerified",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "eligibilityStatus",
+          "dataType": "ENUM",
+          "description": "Pre-audit status for Housing Mobility Navigator sign-off.",
+          "enumValues": [
+            "ELIGIBLE",
+            "OVER_INCOME_SAFE_HARBOR",
+            "INELIGIBLE",
+            "PENDING_VERIFICATION"
+          ],
+          "facetId": "section8_rfta_pre_audit",
+          "label": "RFTA Pre-Audit Readiness Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HouseholdCertification",
+          "targetProperty": "eligibilityStatus",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "HouseholdCertification",
+      "schemaSha256": "1e6c818294dce8d2335ac4d34ce157f680070a3d3b60786093b9d643d4c7ff7b",
+      "targetDocumentKinds": [
+        "HUD_52517_RFTA_PACKET",
+        "EPA_LEAD_PAINT_DISCLOSURE",
+        "PROPERTY_DEED_W9_PACKET"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "Units built before 1978 must have leadPaintDisclosureVerified == true and positive rent/standard micros.",
+          "expression": "(!attr.unitBuiltBefore1978 || attr.leadPaintDisclosureVerified == true) && attr.proposedContractRentMicros > 0 && attr.phaPaymentStandardMicros > 0",
+          "involvedAttributes": [
+            "unitBuiltBefore1978",
+            "leadPaintDisclosureVerified",
+            "proposedContractRentMicros",
+            "phaPaymentStandardMicros"
+          ],
+          "name": "Mandatory Pre-1978 Lead-Based Paint Disclosure",
+          "remediationHint": "Collect signed EPA/HUD Lead-Based Paint Disclosure before submitting RFTA to PHA.",
+          "ruleId": "wf016-pre1978-lead-disclosure-gate",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "developmentId",
+            "effectiveDate",
+            "householdSize",
+            "totalAnnualIncomeMicros",
+            "incomeLimitMicros",
+            "proposedContractRentMicros"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "HUD-52517 Proposed Rent vs. PHA Payment Standard (Micros)",
+          "sectionId": "sec-wf016-rent-and-standard"
+        },
+        {
+          "attributeKeys": [
+            "phaPaymentStandardMicros",
+            "unitBuiltBefore1978",
+            "leadPaintDisclosureVerified",
+            "eligibilityStatus"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 2,
+          "label": "Pre-1978 EPA Lead-Paint Disclosure & PHA Submission Readiness",
+          "sectionId": "sec-wf016-lead-and-eligibility"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf017-hap-subsidy-rent-share-recon-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "cardinalityType": "Emit ONE_TO_MANY for multi-unit HAP vouchers.",
+            "confidenceScore": "Emit confidence ratio in [0, 1].",
+            "matchStage": "Emit HAP_RENT_ROLL_CLEARING.",
+            "phaHapSubsidyMicros": "Extract PHA HAP remittance in integer micros.",
+            "reconciliationRunId": "Bind monthly HAP run identifier.",
+            "status": "Emit PROPOSED prior to accountant certification.",
+            "tenantRentShareMicros": "Extract tenant rent portion in integer micros.",
+            "utilityAllowanceCreditMicros": "Extract utility allowance credit in integer micros.",
+            "varianceMicros": "Emit signed variance in integer micros."
+          },
+          "directiveId": "dir-wf017-hap-recon-v1",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "cardinalityType": "ONE_TO_MANY",
+                "confidenceScore": 0.99,
+                "matchStage": "HAP_RENT_ROLL_CLEARING",
+                "phaHapSubsidyMicros": 1120000000,
+                "reconciliationRunId": "HAP-1126",
+                "status": "PROPOSED",
+                "tenantRentShareMicros": 280000000,
+                "utilityAllowanceCreditMicros": 65000000,
+                "varianceMicros": 0
+              },
+              "sourceExcerpt": "HAP Run #HAP-1126: PHA HAP Subsidy $1,120.00 + Tenant Share $280.00 + Utility Allowance Credit $65.00 ($0 variance)."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-post tenant arrears or issue adverse lease notices from unverified PHA interim recertification lags."
+          ],
+          "systemInstruction": "Reconcile PHA monthly HAP voucher disbursements against supportive-housing rent rolls and utility allowance credits in integer micros."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "FRONTIER",
+          "description": "Reconciles Public Housing Authority monthly HAP remittances against tenant rent-share schedules and utility allowances in exact integer micros.",
+          "displayName": "PHA Monthly HAP Subsidy, Utility Allowance & Tenant Share Clearing",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.35,
+            "lightCallBelow": 0.35,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "hap",
+              "subsidy",
+              "voucher",
+              "utility",
+              "share"
+            ],
+            "denseSeedQueries": [
+              "housing assistance payment hap voucher tenant rent share utility allowance"
+            ]
+          },
+          "targetAttributeKeys": [
+            "reconciliationRunId",
+            "cardinalityType",
+            "matchStage",
+            "phaHapSubsidyMicros",
+            "tenantRentShareMicros",
+            "utilityAllowanceCreditMicros",
+            "varianceMicros",
+            "confidenceScore",
+            "status"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf017-hap-subsidy-rent-share-recon-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cardinalityType": {
+            "description": "Cardinality between PHA ACH voucher and unit rent-roll lines.",
+            "enum": [
+              "ONE_TO_ONE",
+              "ONE_TO_MANY",
+              "MANY_TO_ONE",
+              "MANY_TO_MANY"
+            ],
+            "type": "string"
+          },
+          "confidenceScore": {
+            "description": "Composite [0, 1] confidence score.",
+            "type": "number"
+          },
+          "matchStage": {
+            "description": "Subsidy clearing stage.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "phaHapSubsidyMicros": {
+            "description": "Housing Assistance Payment remitted by the PHA in integer currency micros.",
+            "type": "integer"
+          },
+          "reconciliationRunId": {
+            "description": "Monthly PHA HAP reconciliation run identifier.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "description": "Subsidy accountant sign-off status.",
+            "enum": [
+              "PROPOSED",
+              "AUTO_MATCHED",
+              "CERTIFIED",
+              "REJECTED"
+            ],
+            "type": "string"
+          },
+          "tenantRentShareMicros": {
+            "description": "HUD-50058 approved tenant monthly rent share in integer currency micros.",
+            "type": "integer"
+          },
+          "utilityAllowanceCreditMicros": {
+            "description": "Approved monthly tenant utility allowance credit in integer currency micros.",
+            "type": "integer"
+          },
+          "varianceMicros": {
+            "description": "Signed difference between contract rent and HAP + tenant share in micros.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reconciliationRunId",
+          "cardinalityType",
+          "matchStage",
+          "phaHapSubsidyMicros",
+          "tenantRentShareMicros",
+          "utilityAllowanceCreditMicros",
+          "varianceMicros",
+          "confidenceScore",
+          "status"
+        ],
+        "title": "WF-017 Supportive Housing Tenant Rent-Share & HAP Subsidy Reconciler v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "reconciliationRunId",
+          "dataType": "STRING",
+          "description": "Monthly PHA HAP reconciliation run identifier.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "HAP Reconciliation Run ID",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "reconciliationRunId",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "cardinalityType",
+          "dataType": "ENUM",
+          "description": "Cardinality between PHA ACH voucher and unit rent-roll lines.",
+          "enumValues": [
+            "ONE_TO_ONE",
+            "ONE_TO_MANY",
+            "MANY_TO_ONE",
+            "MANY_TO_MANY"
+          ],
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Match Cardinality",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "cardinalityType",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "matchStage",
+          "dataType": "STRING",
+          "description": "Subsidy clearing stage.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Clearing Stage",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "matchStage",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "phaHapSubsidyMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Housing Assistance Payment remitted by the PHA in integer currency micros.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "PHA HAP Subsidy Amount (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "phaHapSubsidyMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "tenantRentShareMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "HUD-50058 approved tenant monthly rent share in integer currency micros.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Tenant Portion Rent Share (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "tenantRentShareMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "utilityAllowanceCreditMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Approved monthly tenant utility allowance credit in integer currency micros.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Utility Allowance Credit (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "utilityAllowanceCreditMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "varianceMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Signed difference between contract rent and HAP + tenant share in micros.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Unreconciled Subsidy Variance (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "varianceMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "confidenceScore",
+          "dataType": "NUMBER",
+          "derivationExpression": "scoreHapClearing(attr.phaHapSubsidyMicros, attr.tenantRentShareMicros)",
+          "description": "Composite [0, 1] confidence score.",
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Match Confidence",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "confidenceScore",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "status",
+          "dataType": "ENUM",
+          "description": "Subsidy accountant sign-off status.",
+          "enumValues": [
+            "PROPOSED",
+            "AUTO_MATCHED",
+            "CERTIFIED",
+            "REJECTED"
+          ],
+          "facetId": "hap_subsidy_rent_share_recon",
+          "label": "Certification Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "MatchGroup",
+          "targetProperty": "status",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "MatchGroup",
+      "schemaSha256": "5be35d2bc470e26ecacbfe25b5e325efdab24730c2d8fa029ce4002edf1f930d",
+      "targetDocumentKinds": [
+        "PHA_MONTHLY_HAP_REMITTANCE",
+        "SUPPORTIVE_HOUSING_RENT_ROLL"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "phaHapSubsidyMicros, tenantRentShareMicros, and utilityAllowanceCreditMicros must be >= 0.",
+          "expression": "attr.phaHapSubsidyMicros >= 0 && attr.tenantRentShareMicros >= 0 && attr.utilityAllowanceCreditMicros >= 0",
+          "involvedAttributes": [
+            "phaHapSubsidyMicros",
+            "tenantRentShareMicros",
+            "utilityAllowanceCreditMicros"
+          ],
+          "name": "Non-Negative HAP Subsidy, Tenant Share & Utility Credit",
+          "remediationHint": "Verify PHA clawbacks are modeled via varianceMicros rather than negative base shares.",
+          "ruleId": "wf017-nonnegative-hap-and-share",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "reconciliationRunId",
+            "cardinalityType",
+            "matchStage",
+            "phaHapSubsidyMicros",
+            "tenantRentShareMicros"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "PHA HAP Subsidy, Tenant Rent Share & Utility Allowance (Micros)",
+          "sectionId": "sec-wf017-hap-and-share"
+        },
+        {
+          "attributeKeys": [
+            "utilityAllowanceCreditMicros",
+            "varianceMicros",
+            "confidenceScore",
+            "status"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 2,
+          "label": "HAP Remittance Variance & Subsidy Accountant Certification",
+          "sectionId": "sec-wf017-variance-status"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf018-nspire-habitability-cure-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "areaMedianIncomeMicros": "Bind regional 100% AMI in integer micros.",
+            "cureDeadlineHours": "Derive 24 hours for any life-threatening item, otherwise 720 hours.",
+            "developmentName": "Extract property or development name.",
+            "habitabilityInspectionStatus": "Emit ESCALATED_LIFE_SAFETY whenever lifeThreateningDeficiencyCount >= 1.",
+            "isActive": "Emit true for active properties.",
+            "lastInspectionDate": "Emit YYYY-MM-DD inspection date.",
+            "lifeThreateningDeficiencyCount": "Count all 24-hour Life-Threatening NSPIRE items.",
+            "programCode": "Bind housing subsidy program code.",
+            "severeDeficiencyCount": "Count all Severe and Moderate NSPIRE items."
+          },
+          "directiveId": "dir-wf018-nspire-cure-v1",
+          "facetId": "nspire_habitability_cure",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "areaMedianIncomeMicros": 98400000000,
+                "cureDeadlineHours": 24,
+                "developmentName": "Oakwood Manor Apartments",
+                "habitabilityInspectionStatus": "ESCALATED_LIFE_SAFETY",
+                "isActive": true,
+                "lastInspectionDate": "2026-11-16",
+                "lifeThreateningDeficiencyCount": 1,
+                "programCode": "LIHTC_HCV_BLENDED",
+                "severeDeficiencyCount": 2
+              },
+              "sourceExcerpt": "Oakwood Manor (LIHTC-VA, AMI $98,400): NSPIRE Pre-Inspection 2026-11-16 found 1 Life-Threatening missing CO/smoke alarm (24h cure) and 2 Severe GFCI outlet items."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-clear a HUD NSPIRE life-threatening habitability hazard without human housing inspector verification."
+          ],
+          "systemInstruction": "Extract HUD NSPIRE life-threatening and severe deficiency counts from pre-inspection checklists and enforce the governed 24-hour life-safety cure deadline."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "STANDARD",
+          "description": "Classifies pre-inspection deficiencies into HUD NSPIRE 24-hour life-threatening vs. 30-day severe/moderate repair SLAs.",
+          "displayName": "HUD NSPIRE Life-Safety & Severe Deficiency Cure Tracking",
+          "facetId": "nspire_habitability_cure",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.35,
+            "lightCallBelow": 0.35,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "nspire",
+              "deficiency",
+              "smoke",
+              "egress",
+              "inspection"
+            ],
+            "denseSeedQueries": [
+              "hud nspire hqs inspection smoke detector carbon monoxide egress deficiency 24 hour cure"
+            ]
+          },
+          "targetAttributeKeys": [
+            "developmentName",
+            "lastInspectionDate",
+            "lifeThreateningDeficiencyCount",
+            "severeDeficiencyCount",
+            "cureDeadlineHours",
+            "habitabilityInspectionStatus",
+            "programCode",
+            "areaMedianIncomeMicros",
+            "isActive"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf018-nspire-habitability-cure-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "areaMedianIncomeMicros": {
+            "description": "Regional HUD Area Median Income benchmark in integer currency micros.",
+            "type": "integer"
+          },
+          "cureDeadlineHours": {
+            "description": "Governed cure SLA in hours (24h when lifeThreateningDeficiencyCount > 0, else 720h).",
+            "type": "integer"
+          },
+          "developmentName": {
+            "description": "Name of the inspected affordable housing development or scattered-site unit.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "habitabilityInspectionStatus": {
+            "description": "Current NSPIRE pass or cure-tracking status.",
+            "enum": [
+              "PASS_CLEAR",
+              "CURE_IN_PROGRESS",
+              "ESCALATED_LIFE_SAFETY"
+            ],
+            "type": "string"
+          },
+          "isActive": {
+            "description": "Indicates property is active in housing portfolio.",
+            "type": "boolean"
+          },
+          "lastInspectionDate": {
+            "description": "Calendar date of the habitability inspection (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "lifeThreateningDeficiencyCount": {
+            "description": "Count of NSPIRE Life-Threatening hazards (missing smoke/CO alarm, gas leak, exposed live wires, blocked egress).",
+            "type": "integer"
+          },
+          "programCode": {
+            "description": "Governing HUD/LIHTC/HCV program code.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "severeDeficiencyCount": {
+            "description": "Count of NSPIRE Severe or Moderate repair items.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "developmentName",
+          "lastInspectionDate",
+          "lifeThreateningDeficiencyCount",
+          "severeDeficiencyCount",
+          "cureDeadlineHours",
+          "habitabilityInspectionStatus",
+          "programCode",
+          "areaMedianIncomeMicros",
+          "isActive"
+        ],
+        "title": "WF-018 HQS / NSPIRE Habitability Pre-Inspection & Deficiency Cure Tracker v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "developmentName",
+          "dataType": "STRING",
+          "description": "Name of the inspected affordable housing development or scattered-site unit.",
+          "facetId": "nspire_habitability_cure",
+          "label": "Property / Development Name",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "developmentName",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "lastInspectionDate",
+          "dataType": "DATE",
+          "description": "Calendar date of the habitability inspection (YYYY-MM-DD).",
+          "facetId": "nspire_habitability_cure",
+          "label": "NSPIRE Walk-Through Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "lastInspectionDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "lifeThreateningDeficiencyCount",
+          "dataType": "INTEGER",
+          "description": "Count of NSPIRE Life-Threatening hazards (missing smoke/CO alarm, gas leak, exposed live wires, blocked egress).",
+          "facetId": "nspire_habitability_cure",
+          "label": "Life-Threatening Deficiencies (24h SLA)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "lifeThreateningDeficiencyCount",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "severeDeficiencyCount",
+          "dataType": "INTEGER",
+          "description": "Count of NSPIRE Severe or Moderate repair items.",
+          "facetId": "nspire_habitability_cure",
+          "label": "Severe / Moderate Deficiencies (30d SLA)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "severeDeficiencyCount",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "cureDeadlineHours",
+          "dataType": "INTEGER",
+          "derivationExpression": "computeNspireCureHours(attr.lifeThreateningDeficiencyCount, attr.severeDeficiencyCount)",
+          "description": "Governed cure SLA in hours (24h when lifeThreateningDeficiencyCount > 0, else 720h).",
+          "facetId": "nspire_habitability_cure",
+          "label": "Mandated Repair Cure Window (Hours)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "cureDeadlineHours",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "habitabilityInspectionStatus",
+          "dataType": "ENUM",
+          "description": "Current NSPIRE pass or cure-tracking status.",
+          "enumValues": [
+            "PASS_CLEAR",
+            "CURE_IN_PROGRESS",
+            "ESCALATED_LIFE_SAFETY"
+          ],
+          "facetId": "nspire_habitability_cure",
+          "label": "Habitability Cure Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "habitabilityInspectionStatus",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "programCode",
+          "dataType": "STRING",
+          "description": "Governing HUD/LIHTC/HCV program code.",
+          "facetId": "nspire_habitability_cure",
+          "label": "Housing Subsidy Program Code",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "programCode",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "areaMedianIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Regional HUD Area Median Income benchmark in integer currency micros.",
+          "facetId": "nspire_habitability_cure",
+          "label": "Jurisdiction 100% AMI Benchmark (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "areaMedianIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "EXTERNAL_SOR"
+        },
+        {
+          "attributeKey": "isActive",
+          "dataType": "BOOLEAN",
+          "description": "Indicates property is active in housing portfolio.",
+          "facetId": "nspire_habitability_cure",
+          "label": "Active Regulated Property",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "HousingDevelopment",
+          "targetProperty": "isActive",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "HousingDevelopment",
+      "schemaSha256": "06ce178611e82e2873f0248013ad0291008072d2af721fcc012cbc68ee4cc66b",
+      "targetDocumentKinds": [
+        "HUD_NSPIRE_INSPECTION_CHECKLIST",
+        "CONTRACTOR_REPAIR_CURE_PHOTO_PACKET"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "When lifeThreateningDeficiencyCount > 0, cureDeadlineHours must be <= 24 and counts >= 0.",
+          "expression": "attr.lifeThreateningDeficiencyCount >= 0 && attr.severeDeficiencyCount >= 0 && (attr.lifeThreateningDeficiencyCount == 0 || attr.cureDeadlineHours <= 24)",
+          "involvedAttributes": [
+            "lifeThreateningDeficiencyCount",
+            "severeDeficiencyCount",
+            "cureDeadlineHours"
+          ],
+          "name": "HUD NSPIRE 24-Hour Life-Safety Cure Ceiling",
+          "remediationHint": "Life-threatening NSPIRE hazards require a <= 24-hour cure window per 24 CFR 5.703.",
+          "ruleId": "wf018-life-safety-24h-cap",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "developmentName",
+            "lastInspectionDate",
+            "lifeThreateningDeficiencyCount",
+            "severeDeficiencyCount",
+            "cureDeadlineHours"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "HUD NSPIRE Life-Threatening (24h) & Severe Deficiency Counts",
+          "sectionId": "sec-wf018-deficiency-counts"
+        },
+        {
+          "attributeKeys": [
+            "habitabilityInspectionStatus",
+            "programCode",
+            "areaMedianIncomeMicros",
+            "isActive"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 2,
+          "label": "Property Program Metadata & Repair Cure SLA Status",
+          "sectionId": "sec-wf018-property-sla"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf066-eviction-defense-notice-indexer-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "arrearsBalanceMicros": "Convert claimed arrears to micros.",
+            "caseNumber": "Extract clinic docket ID.",
+            "evictionNoticeDate": "Extract predicate notice service date YYYY-MM-DD.",
+            "householdMemberCount": "Emit positive integer.",
+            "intakeDate": "Emit YYYY-MM-DD.",
+            "intakeReadinessStatus": "Emit COMPLETE_FOR_CASEWORKER.",
+            "lscLegalIssueCode": "Emit HOUSING_EVICTION_DEFENSE.",
+            "programCategoryCode": "Emit HOUSING_STABILITY.",
+            "reportedMonthlyIncomeMicros": "Convert monthly income to micros.",
+            "statutoryNoticeDefectFlag": "Emit true when notice or habitability defense exists.",
+            "triageUrgencyTier": "Emit URGENT_HUMAN_TRIAGE when return date <= 7 days."
+          },
+          "directiveId": "dir-wf066-eviction-defense-v1",
+          "facetId": "eviction_defense_notice_indexer",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "arrearsBalanceMicros": 2400000000,
+                "caseNumber": "UD-412",
+                "evictionNoticeDate": "2026-11-10",
+                "householdMemberCount": 3,
+                "intakeDate": "2026-11-17",
+                "intakeReadinessStatus": "COMPLETE_FOR_CASEWORKER",
+                "lscLegalIssueCode": "HOUSING_EVICTION_DEFENSE",
+                "programCategoryCode": "HOUSING_STABILITY",
+                "reportedMonthlyIncomeMicros": 1900000000,
+                "statutoryNoticeDefectFlag": true,
+                "triageUrgencyTier": "URGENT_HUMAN_TRIAGE"
+              },
+              "sourceExcerpt": "Eviction Clinic #UD-412 (2026-11-17): 3-person household ($1,900/mo), 5-day notice served 2026-11-10, summons filed 2026-11-13 (premature 3d < 5d), $2,400 demanded."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-provide legal advice to tenants or file court pleadings without licensed Supervising Housing Attorney certification."
+          ],
+          "systemInstruction": "Extract pay-or-quit notice date, demanded arrears in integer micros, and statutory notice/habitability defect flags for Supervising Housing Attorney review."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "FRONTIER",
+          "description": "Indexes unlawful-detainer summonses, pay-or-quit notices, and repair communications to flag statutory dismissal defenses for housing attorneys.",
+          "displayName": "Statutory Notice-Period Math, Partial-Rent Waiver & Habitability Defense Index",
+          "facetId": "eviction_defense_notice_indexer",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.35,
+            "lightCallBelow": 0.35,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "detainer",
+              "summons",
+              "quit",
+              "habitability",
+              "eviction"
+            ],
+            "denseSeedQueries": [
+              "unlawful detainer summons pay or quit notice defect habitability eviction defense"
+            ]
+          },
+          "targetAttributeKeys": [
+            "caseNumber",
+            "programCategoryCode",
+            "intakeDate",
+            "evictionNoticeDate",
+            "arrearsBalanceMicros",
+            "statutoryNoticeDefectFlag",
+            "householdMemberCount",
+            "reportedMonthlyIncomeMicros",
+            "lscLegalIssueCode",
+            "triageUrgencyTier",
+            "intakeReadinessStatus"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf066-eviction-defense-notice-indexer-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "arrearsBalanceMicros": {
+            "description": "Principal rent arrears claimed on summons in integer micros.",
+            "type": "integer"
+          },
+          "caseNumber": {
+            "description": "Clinic unlawful-detainer case ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "evictionNoticeDate": {
+            "description": "Calendar date landlord served predicate notice (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "householdMemberCount": {
+            "description": "Occupants in rental unit.",
+            "type": "integer"
+          },
+          "intakeDate": {
+            "description": "Date tenant documents were indexed (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "intakeReadinessStatus": {
+            "description": "Readiness for attorney review.",
+            "enum": [
+              "PENDING_REVIEW",
+              "COMPLETE_FOR_CASEWORKER",
+              "MISSING_VERIFICATION"
+            ],
+            "type": "string"
+          },
+          "lscLegalIssueCode": {
+            "description": "Legal issue classification.",
+            "enum": [
+              "HOUSING_EVICTION_DEFENSE",
+              "FAMILY_PROTECTIVE_ORDER",
+              "PUBLIC_BENEFITS_APPEAL",
+              "CONSUMER_DEBT_DEFENSE",
+              "EMPLOYMENT_WAGE_CLAIM"
+            ],
+            "type": "string"
+          },
+          "programCategoryCode": {
+            "description": "Canonical human-services category.",
+            "enum": [
+              "FOOD_SECURITY",
+              "HOUSING_STABILITY",
+              "WORKFORCE_READINESS",
+              "YOUTH_SUPPORT",
+              "BEHAVIORAL_HEALTH_REFERRAL"
+            ],
+            "type": "string"
+          },
+          "reportedMonthlyIncomeMicros": {
+            "description": "Monthly tenant income in micros.",
+            "type": "integer"
+          },
+          "statutoryNoticeDefectFlag": {
+            "description": "True when premature filing, defective notice, or prior written habitability notice is detected.",
+            "type": "boolean"
+          },
+          "triageUrgencyTier": {
+            "description": "Courthouse return-date urgency.",
+            "enum": [
+              "ROUTINE",
+              "PRIORITY",
+              "URGENT_HUMAN_TRIAGE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "caseNumber",
+          "programCategoryCode",
+          "intakeDate",
+          "evictionNoticeDate",
+          "arrearsBalanceMicros",
+          "statutoryNoticeDefectFlag",
+          "householdMemberCount",
+          "reportedMonthlyIncomeMicros",
+          "lscLegalIssueCode",
+          "triageUrgencyTier",
+          "intakeReadinessStatus"
+        ],
+        "title": "WF-066 Eviction-Defense Notice Defect, Habitability & Payment Indexer v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "caseNumber",
+          "dataType": "STRING",
+          "description": "Clinic unlawful-detainer case ID.",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Eviction Defense Docket ID",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "caseNumber",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "programCategoryCode",
+          "dataType": "ENUM",
+          "description": "Canonical human-services category.",
+          "enumValues": [
+            "FOOD_SECURITY",
+            "HOUSING_STABILITY",
+            "WORKFORCE_READINESS",
+            "YOUTH_SUPPORT",
+            "BEHAVIORAL_HEALTH_REFERRAL"
+          ],
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Program Category",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "programCategoryCode",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "intakeDate",
+          "dataType": "DATE",
+          "description": "Date tenant documents were indexed (YYYY-MM-DD).",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Clinic Intake Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "intakeDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "evictionNoticeDate",
+          "dataType": "DATE",
+          "description": "Calendar date landlord served predicate notice (YYYY-MM-DD).",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Pay-or-Quit Service Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "evictionNoticeDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "arrearsBalanceMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Principal rent arrears claimed on summons in integer micros.",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Summons Demanded Arrears (Micros)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "arrearsBalanceMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "statutoryNoticeDefectFlag",
+          "dataType": "BOOLEAN",
+          "derivationExpression": "detectStatutoryEvictionDefect()",
+          "description": "True when premature filing, defective notice, or prior written habitability notice is detected.",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Statutory Notice or Habitability Defect Flagged",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "statutoryNoticeDefectFlag",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "householdMemberCount",
+          "dataType": "INTEGER",
+          "description": "Occupants in rental unit.",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Tenant Household Size",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "householdMemberCount",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "reportedMonthlyIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Monthly tenant income in micros.",
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Monthly Household Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "reportedMonthlyIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "lscLegalIssueCode",
+          "dataType": "ENUM",
+          "description": "Legal issue classification.",
+          "enumValues": [
+            "HOUSING_EVICTION_DEFENSE",
+            "FAMILY_PROTECTIVE_ORDER",
+            "PUBLIC_BENEFITS_APPEAL",
+            "CONSUMER_DEBT_DEFENSE",
+            "EMPLOYMENT_WAGE_CLAIM"
+          ],
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "LSC Problem Code",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "lscLegalIssueCode",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        },
+        {
+          "attributeKey": "triageUrgencyTier",
+          "dataType": "ENUM",
+          "description": "Courthouse return-date urgency.",
+          "enumValues": [
+            "ROUTINE",
+            "PRIORITY",
+            "URGENT_HUMAN_TRIAGE"
+          ],
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Court Hearing Urgency",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "triageUrgencyTier",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "intakeReadinessStatus",
+          "dataType": "ENUM",
+          "description": "Readiness for attorney review.",
+          "enumValues": [
+            "PENDING_REVIEW",
+            "COMPLETE_FOR_CASEWORKER",
+            "MISSING_VERIFICATION"
+          ],
+          "facetId": "eviction_defense_notice_indexer",
+          "label": "Hearing Binder Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "intakeReadinessStatus",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "ProgramIntakeCase",
+      "schemaSha256": "b7543ee98f8e37ea0c29df93dd2bbf737f0d99c07553a04c36831dfa83a5ddf0",
+      "targetDocumentKinds": [
+        "UNLAWFUL_DETAINER_SUMMONS",
+        "PAY_OR_QUIT_NOTICE",
+        "HABITABILITY_REPAIR_NOTICE"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "arrearsBalanceMicros >= 0 && householdMemberCount >= 1.",
+          "expression": "attr.arrearsBalanceMicros >= 0 && attr.householdMemberCount >= 1",
+          "involvedAttributes": [
+            "arrearsBalanceMicros",
+            "householdMemberCount"
+          ],
+          "name": "Valid Demanded Arrears & Household Size",
+          "remediationHint": "Demanded arrears must be >= 0 micros and household size >= 1.",
+          "ruleId": "wf066-nonnegative-arrears-and-household",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "caseNumber",
+            "programCategoryCode",
+            "intakeDate",
+            "evictionNoticeDate",
+            "arrearsBalanceMicros"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "Pay-or-Quit Service Date, Demanded Arrears (Micros) & Statutory Defect Flag",
+          "sectionId": "sec-wf066-notice-defect-math"
+        },
+        {
+          "attributeKeys": [
+            "statutoryNoticeDefectFlag",
+            "householdMemberCount",
+            "reportedMonthlyIncomeMicros",
+            "lscLegalIssueCode",
+            "triageUrgencyTier",
+            "intakeReadinessStatus"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 2,
+          "label": "Courthouse Return Urgency & Supervising Housing Attorney Sign-Off",
+          "sectionId": "sec-wf066-attorney-hearing-prep"
+        }
+      ]
+    },
+    {
+      "contractId": "npo-wf107-liheap-wap-energy-packet-v1",
+      "directiveBindings": [
+        {
+          "attributeGuidance": {
+            "arrearsBalanceMicros": "Emit utility balance/12-month cost in integer micros.",
+            "caseNumber": "Emit LIHEAP/WAP case number.",
+            "energyBurdenRatioBps": "Emit energy burden ratio in basis points.",
+            "hasUtilityShutoffNotice": "Emit true if disconnect notice is attached.",
+            "householdMemberCount": "Emit integer household size (>= 1).",
+            "intakeDate": "Emit YYYY-MM-DD intake date.",
+            "intakeReadinessStatus": "Emit COMPLETE_FOR_CASEWORKER or MISSING_VERIFICATION.",
+            "liheapVulnerabilityPoints": "Emit DOE WAP / LIHEAP vulnerability points.",
+            "programCategoryCode": "Emit HOUSING_STABILITY.",
+            "reportedMonthlyIncomeMicros": "Emit monthly income in integer micros.",
+            "shutoffCountdownHours": "Emit integer hours until scheduled shutoff.",
+            "triageUrgencyTier": "Emit URGENT_HUMAN_TRIAGE when shutoffCountdownHours < 72."
+          },
+          "directiveId": "dir-wf107-liheap-wap-v1",
+          "facetId": "liheap_wap_energy_burden",
+          "fewShotExamples": [
+            {
+              "expectedJsonOutput": {
+                "arrearsBalanceMicros": 2700000000,
+                "caseNumber": "LHP-2026-511",
+                "energyBurdenRatioBps": 1500,
+                "hasUtilityShutoffNotice": true,
+                "householdMemberCount": 2,
+                "intakeDate": "2026-11-22",
+                "intakeReadinessStatus": "COMPLETE_FOR_CASEWORKER",
+                "liheapVulnerabilityPoints": 8,
+                "programCategoryCode": "HOUSING_STABILITY",
+                "reportedMonthlyIncomeMicros": 1500000000,
+                "shutoffCountdownHours": 48,
+                "triageUrgencyTier": "URGENT_HUMAN_TRIAGE"
+              },
+              "sourceExcerpt": "LIHEAP #LHP-2026-511 (2026-11-22): Senior + grandchild (2 members), $1,500/mo income, $2,700 annual electric/gas bills (1,500 bps = 15% burden), 48h disconnect notice."
+            }
+          ],
+          "negativeConstraints": [
+            "Never auto-deny crisis heating/cooling relief and never delay <72-hour shutoff escalation."
+          ],
+          "systemInstruction": "Assemble LIHEAP and DOE Weatherization packets in exact integer micros, calculate 12-month energy burden in basis points and vulnerability priority points, and escalate <72h shutoffs immediately."
+        }
+      ],
+      "facetTaxonomy": [
+        {
+          "cardinality": "SINGLETON",
+          "complexityTier": "STANDARD",
+          "description": "Extracts electric/gas/fuel bills in integer micros, computes 12-month energy burden Bps and DOE WAP vulnerability points, and flags imminent <72h shutoffs.",
+          "displayName": "Multi-Utility Energy Burden, Vulnerability Points & <72h Crisis Triage",
+          "facetId": "liheap_wap_energy_burden",
+          "gatingThresholds": {
+            "fullCallAtOrAbove": 0.36,
+            "lightCallBelow": 0.36,
+            "skipBelow": 0.1
+          },
+          "maxRowWindowSize": 1,
+          "retrievalQueries": {
+            "bm25BoostTerms": [
+              "LIHEAP",
+              "disconnect",
+              "shutoff",
+              "kilowatt",
+              "therms",
+              "propane"
+            ],
+            "denseSeedQueries": [
+              "LIHEAP weatherization WAP electric gas propane utility disconnect shutoff notice energy burden"
+            ]
+          },
+          "targetAttributeKeys": [
+            "caseNumber",
+            "programCategoryCode",
+            "intakeDate",
+            "householdMemberCount",
+            "reportedMonthlyIncomeMicros",
+            "arrearsBalanceMicros",
+            "hasUtilityShutoffNotice",
+            "energyBurdenRatioBps",
+            "shutoffCountdownHours",
+            "liheapVulnerabilityPoints",
+            "triageUrgencyTier",
+            "intakeReadinessStatus"
+          ]
+        }
+      ],
+      "industryDomain": "AFFORDABLE_HOUSING",
+      "jsonSchema": {
+        "$id": "https://schemas.missionshare.ai/contracts/npo-wf107-liheap-wap-energy-packet-v1/1.0.0.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "arrearsBalanceMicros": {
+            "description": "Combined electric, natural gas, propane, or fuel-oil balance in integer micros.",
+            "type": "integer"
+          },
+          "caseNumber": {
+            "description": "Unique energy-assistance and weatherization intake case identifier.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "energyBurdenRatioBps": {
+            "description": "Annual utility expenditure divided by annual household income in basis points.",
+            "type": "integer"
+          },
+          "hasUtilityShutoffNotice": {
+            "description": "True when an active disconnect notice or <15% heating tank gauge is documented.",
+            "type": "boolean"
+          },
+          "householdMemberCount": {
+            "description": "Total household occupants residing at the metered service address.",
+            "type": "integer"
+          },
+          "intakeDate": {
+            "description": "Calendar date the LIHEAP/WAP utility packet was received (YYYY-MM-DD).",
+            "format": "date",
+            "type": "string"
+          },
+          "intakeReadinessStatus": {
+            "description": "Packet completeness status staged for human LIHEAP/WAP specialist review.",
+            "enum": [
+              "PENDING_REVIEW",
+              "COMPLETE_FOR_CASEWORKER",
+              "MISSING_VERIFICATION"
+            ],
+            "type": "string"
+          },
+          "liheapVulnerabilityPoints": {
+            "description": "Composite priority points across elderly (>=60), disability, young child (<6), and high energy burden.",
+            "type": "integer"
+          },
+          "programCategoryCode": {
+            "description": "Canonical nonprofit category code (HOUSING_STABILITY for LIHEAP/WAP).",
+            "enum": [
+              "FOOD_SECURITY",
+              "HOUSING_STABILITY",
+              "WORKFORCE_READINESS",
+              "YOUTH_SUPPORT",
+              "BEHAVIORAL_HEALTH_REFERRAL"
+            ],
+            "type": "string"
+          },
+          "reportedMonthlyIncomeMicros": {
+            "description": "Monthly household income in exact integer currency micros.",
+            "type": "integer"
+          },
+          "shutoffCountdownHours": {
+            "description": "Remaining hours before utility shutoff (< 72 hours triggers statutory crisis SLA).",
+            "type": "integer"
+          },
+          "triageUrgencyTier": {
+            "description": "Urgency classification routing <72h disconnects to immediate crisis intervention.",
+            "enum": [
+              "ROUTINE",
+              "PRIORITY",
+              "URGENT_HUMAN_TRIAGE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "caseNumber",
+          "programCategoryCode",
+          "intakeDate",
+          "householdMemberCount",
+          "reportedMonthlyIncomeMicros",
+          "arrearsBalanceMicros",
+          "hasUtilityShutoffNotice",
+          "energyBurdenRatioBps",
+          "shutoffCountdownHours",
+          "liheapVulnerabilityPoints",
+          "triageUrgencyTier",
+          "intakeReadinessStatus"
+        ],
+        "title": "WF-107 LIHEAP / Weatherization Multi-Utility Bill & Energy-Burden Packet Builder v1.0.0",
+        "type": "object"
+      },
+      "neo4jMappingSpec": [
+        {
+          "attributeKey": "caseNumber",
+          "dataType": "STRING",
+          "description": "Unique energy-assistance and weatherization intake case identifier.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "LIHEAP / WAP Application Case Number",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "caseNumber",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "programCategoryCode",
+          "dataType": "ENUM",
+          "description": "Canonical nonprofit category code (HOUSING_STABILITY for LIHEAP/WAP).",
+          "enumValues": [
+            "FOOD_SECURITY",
+            "HOUSING_STABILITY",
+            "WORKFORCE_READINESS",
+            "YOUTH_SUPPORT",
+            "BEHAVIORAL_HEALTH_REFERRAL"
+          ],
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Program Category Code",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "programCategoryCode",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "intakeDate",
+          "dataType": "DATE",
+          "description": "Calendar date the LIHEAP/WAP utility packet was received (YYYY-MM-DD).",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Energy Application Date",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "intakeDate",
+          "temporalConversion": "DATE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "householdMemberCount",
+          "dataType": "INTEGER",
+          "description": "Total household occupants residing at the metered service address.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Household Member Count",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "householdMemberCount",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "reportedMonthlyIncomeMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Monthly household income in exact integer currency micros.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Reported Monthly Gross Income (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "reportedMonthlyIncomeMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "arrearsBalanceMicros",
+          "dataType": "INTEGER_MICROS",
+          "description": "Combined electric, natural gas, propane, or fuel-oil balance in integer micros.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "12-Month / Arrears Utility Cost (Micros)",
+          "piiClassification": "SENSITIVE_PII",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "arrearsBalanceMicros",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "hasUtilityShutoffNotice",
+          "dataType": "BOOLEAN",
+          "description": "True when an active disconnect notice or <15% heating tank gauge is documented.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Active Utility Disconnect / Fuel-Out Notice",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "hasUtilityShutoffNotice",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "energyBurdenRatioBps",
+          "dataType": "INTEGER",
+          "derivationExpression": "computeTwelveMonthEnergyBurdenBps(attr.arrearsBalanceMicros, attr.reportedMonthlyIncomeMicros)",
+          "description": "Annual utility expenditure divided by annual household income in basis points.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "12-Month Energy Burden Ratio (bps)",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "energyBurdenRatioBps",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "shutoffCountdownHours",
+          "dataType": "INTEGER",
+          "description": "Remaining hours before utility shutoff (< 72 hours triggers statutory crisis SLA).",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Hours Until Scheduled Utility Disconnect",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "shutoffCountdownHours",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DOCUMENT"
+        },
+        {
+          "attributeKey": "liheapVulnerabilityPoints",
+          "dataType": "INTEGER",
+          "derivationExpression": "scoreLiheapVulnerabilityPoints(attr.householdMemberCount, attr.energyBurdenRatioBps)",
+          "description": "Composite priority points across elderly (>=60), disability, young child (<6), and high energy burden.",
+          "facetId": "liheap_wap_energy_burden",
+          "label": "DOE WAP / LIHEAP Vulnerability Priority Points",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "liheapVulnerabilityPoints",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "triageUrgencyTier",
+          "dataType": "ENUM",
+          "derivationExpression": "classifyLiheapShutoffUrgency(attr.shutoffCountdownHours, attr.hasUtilityShutoffNotice)",
+          "description": "Urgency classification routing <72h disconnects to immediate crisis intervention.",
+          "enumValues": [
+            "ROUTINE",
+            "PRIORITY",
+            "URGENT_HUMAN_TRIAGE"
+          ],
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Crisis Energy Triage Tier",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "triageUrgencyTier",
+          "temporalConversion": "NONE",
+          "valueOrigin": "DERIVED"
+        },
+        {
+          "attributeKey": "intakeReadinessStatus",
+          "dataType": "ENUM",
+          "description": "Packet completeness status staged for human LIHEAP/WAP specialist review.",
+          "enumValues": [
+            "PENDING_REVIEW",
+            "COMPLETE_FOR_CASEWORKER",
+            "MISSING_VERIFICATION"
+          ],
+          "facetId": "liheap_wap_energy_burden",
+          "label": "Energy Specialist Packet Status",
+          "piiClassification": "NONE",
+          "required": true,
+          "targetNodeLabel": "ProgramIntakeCase",
+          "targetProperty": "intakeReadinessStatus",
+          "temporalConversion": "NONE",
+          "valueOrigin": "FLOW_CONTEXT"
+        }
+      ],
+      "packId": "@missionshare/pack-affordable-housing",
+      "rootNodeLabel": "ProgramIntakeCase",
+      "schemaSha256": "90ce15a45cedeffc7ddea4f4f1e031daee4df3f9e78e1f556c03baf514040b02",
+      "targetDocumentKinds": [
+        "UTILITY_DISCONNECT_NOTICE",
+        "RESIDENCY_UTILITY_PROOF"
+      ],
+      "validationRules": [
+        {
+          "allowTenantOverride": false,
+          "description": "householdMemberCount >= 1, energyBurdenRatioBps >= 0, shutoffCountdownHours >= 0, and liheapVulnerabilityPoints >= 0.",
+          "expression": "attr.householdMemberCount >= 1 && attr.energyBurdenRatioBps >= 0 && attr.shutoffCountdownHours >= 0 && attr.liheapVulnerabilityPoints >= 0",
+          "involvedAttributes": [
+            "householdMemberCount",
+            "energyBurdenRatioBps",
+            "shutoffCountdownHours",
+            "liheapVulnerabilityPoints"
+          ],
+          "name": "Non-Negative Energy Burden, Shutoff Hours & Vulnerability Points",
+          "remediationHint": "Verify annual utility bills and monthly income were normalized to integer micros.",
+          "ruleId": "wf107-liheap-nonnegative-burden-and-hours",
+          "severity": "ERROR"
+        }
+      ],
+      "version": "1.0.0",
+      "workbenchSectionLayout": [
+        {
+          "attributeKeys": [
+            "caseNumber",
+            "programCategoryCode",
+            "intakeDate",
+            "householdMemberCount",
+            "reportedMonthlyIncomeMicros",
+            "arrearsBalanceMicros",
+            "hasUtilityShutoffNotice",
+            "energyBurdenRatioBps",
+            "shutoffCountdownHours",
+            "liheapVulnerabilityPoints",
+            "triageUrgencyTier",
+            "intakeReadinessStatus"
+          ],
+          "collapsible": false,
+          "columnSpan": 2,
+          "displayOrder": 1,
+          "label": "LIHEAP / Weatherization Energy Burden & Shutoff Crisis Review",
+          "sectionId": "sec-wf107-liheap-energy"
+        }
+      ]
+    }
+  ],
+  "flowTemplateIds": [
+    "flow-afh-annual-recertification-v1",
+    "flow-wf013-landlord-ledger-fee-audit-v1",
+    "flow-wf015-lihtc-hotma-recertification-v1",
+    "flow-wf016-section8-rfta-pre-auditor-v1",
+    "flow-wf017-hap-subsidy-rent-share-recon-v1",
+    "flow-wf018-nspire-habitability-cure-v1",
+    "flow-wf066-eviction-defense-notice-indexer-v1",
+    "flow-wf107-liheap-wap-energy-packet-v1"
+  ],
+  "industryDomain": "AFFORDABLE_HOUSING",
+  "ontologyNodeLabels": [
+    "HousingDevelopment",
+    "HouseholdCertification",
+    "IncomeSourceVerification",
+    "RegulatoryProgramRule",
+    "MatchGroup",
+    "ProgramIntakeCase"
+  ],
+  "packId": "@missionshare/pack-affordable-housing",
+  "spdxLicense": "Apache-2.0",
+  "version": "1.0.0",
+  "workbenchBlueprintIds": [
+    "wb-afh-compliance-review-v1"
+  ],
+  "zeroCustomerDataCertified": true
+}

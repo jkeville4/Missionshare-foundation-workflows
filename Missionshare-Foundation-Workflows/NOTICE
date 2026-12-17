@@ -1,0 +1,22 @@
+MissionShare Foundation Workflows
+Copyright 2026 MissionShare Foundation and MissionShare Corporation
+
+This product is licensed under the Apache License, Version 2.0
+(SPDX-License-Identifier: Apache-2.0). See the LICENSE file.
+
+It contains openly licensed workflow specifications for nonprofit document
+work and small tools to read and check them. It contains no customer, client
+or beneficiary records. Names, numbers and document excerpts in the worked
+examples are made up.
+
+Each release folder under release/ carries its own NOTICE file.
+
+Trademarks: "MissionShare" and the pack names "MissionShare Intake",
+"MissionShare Reports" and "MissionShare Reach" are names used by the
+copyright holders. As section 6 of the License says, the License does not
+grant permission to use these names, except as reasonably needed to describe
+where the work came from and to reproduce this NOTICE file.
+
+This repository's Code of Conduct is adapted from the Contributor Covenant,
+version 2.1 (https://www.contributor-covenant.org), licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

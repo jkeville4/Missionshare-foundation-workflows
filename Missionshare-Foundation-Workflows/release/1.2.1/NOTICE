@@ -1,0 +1,24 @@
+MissionShare Foundation Workflows
+Open nonprofit workflow packs, release 1.2.1
+Copyright 2026 MissionShare Foundation and MissionShare Corporation
+
+This release is licensed under the Apache License, Version 2.0
+(SPDX-License-Identifier: Apache-2.0). See the LICENSE file.
+
+It contains workflow specifications for nonprofit document work: JSON Schemas,
+validation rules, instructions and limits for AI steps, document search hints,
+review screen layouts and graph database mappings, in four packs:
+
+  - @missionshare/pack-affordable-housing@1.0.0      packs/pack-affordable-housing.v1.0.0.json
+  - @missionshare/pack-community-outreach@1.0.0      packs/pack-community-outreach.v1.0.0.json
+  - @missionshare/pack-grant-impact-reporting@1.0.0  packs/pack-grant-impact-reporting.v1.0.0.json
+  - @missionshare/pack-nonprofit-intake@1.0.0        packs/pack-nonprofit-intake.v1.0.0.json
+
+The release contains no customer, client or beneficiary records. Names,
+numbers and document excerpts in the worked examples are made up.
+
+Trademarks: "MissionShare" and the pack names "MissionShare Intake",
+"MissionShare Reports" and "MissionShare Reach" are names used by the
+copyright holders. As section 6 of the License says, the License does not
+grant permission to use these names, except as reasonably needed to describe
+where the work came from and to reproduce this NOTICE file.
